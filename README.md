@@ -1,8 +1,8 @@
 # Emberfall Vale — Survive 7 Days
 
-[![make.fun bounty](https://img.shields.io/badge/make.fun-bounty-7c5cff)](https://make.fun/bounty/best-survival-game-20261130-2200)
-[![make.fun competition](https://img.shields.io/badge/make.fun-Make%20the%20best%20survival%20game-2e7d6b)](https://make.fun/bounty/best-survival-game-20261130-2200)
-[![make.fun entry](https://img.shields.io/badge/make.fun-entry-ff7a1e)](https://make.fun/bounty/best-survival-game-20261130-2200)
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/sastra-wev/survival-game-20261201/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/sastra-wev/survival-game-20261201/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
 
 A complete original 2D survival game for the [make.fun "Make the best survival game" bounty](https://make.fun/bounty/best-survival-game-20261130-2200). You are Sastra, a survivor washed up on Emberfall Vale — a wild island of pines, ponds and wolf dens. Gather wood, stone, fiber and berries, craft an axe, a spear and a campfire, build walls, a shelter and finally a Signal Fire, and live through 7 days and 7 wolf-haunted nights until dawn brings rescue.
 
