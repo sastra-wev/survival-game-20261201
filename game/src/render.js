@@ -2,7 +2,7 @@
 // day/night light, rain, and the full HUD (health, hunger, warmth,
 // inventory, crafting, objective), plus title / pause / win / lose screens.
 // Canvas only; the game logic never draws.
-import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, DAY_LENGTH, DAYLIGHT, DAYS_TO_WIN, RECIPES, RESOURCE_NAMES } from './config.js';
+import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, DAY_LENGTH, DAYLIGHT, DAYS_TO_WIN, RECIPES } from './config.js';
 import { RECIPE_ORDER, costText, canAfford } from './crafting.js';
 import { isNight, dayProgress, worldToScreen, SCREEN_TITLE, SCREEN_WIN, SCREEN_OVER } from './game.js';
 
@@ -17,6 +17,22 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+// World labels (dens, structures, the name tag) stay inside the frame: a
+// label anchored to an object near the viewport edge used to be sliced in
+// half at the screen edge. Call after setting the label's font, with
+// textAlign 'center'. Labels that would land underneath the HUD — the craft
+// panel on the right, the inventory bar bottom-left, the top bars — are
+// skipped outright: a half-hidden label reads worse than none.
+function drawWorldLabel(ctx, text, x, y) {
+  const w = ctx.measureText(text).width;
+  const cx = Math.max(w / 2 + 6, Math.min(VIEW_W - w / 2 - 6, x));
+  const cy = Math.max(14, Math.min(VIEW_H - 6, y));
+  if (cy < 110) return;
+  if (cy > VIEW_H - 90 && cx < 400) return;
+  if (cx + w / 2 > 1040 && cy > 340) return;
+  ctx.fillText(text, cx, cy);
 }
 
 function bar(ctx, x, y, w, h, frac, fill, label, value) {
@@ -189,6 +205,7 @@ function drawMushroom(ctx, m, ox, oy) {
 function drawDen(ctx, d, ox, oy) {
   const sx = d.x - ox;
   const sy = d.y - oy;
+  if (sx < -60 || sx > VIEW_W + 60 || sy < -50 || sy > VIEW_H + 50) return;
   ctx.fillStyle = '#5a5148';
   ctx.beginPath();
   ctx.ellipse(sx, sy, 46, 30, 0, 0, Math.PI * 2);
@@ -200,7 +217,7 @@ function drawDen(ctx, d, ox, oy) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('WOLF DEN', sx, sy - 36);
+  drawWorldLabel(ctx, 'WOLF DEN', sx, sy - 36);
 }
 
 function drawStructure(ctx, s, ox, oy, time) {
@@ -251,7 +268,7 @@ function drawStructure(ctx, s, ox, oy, time) {
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('SIGNAL FIRE', sx, sy - 96);
+      drawWorldLabel(ctx, 'SIGNAL FIRE', sx, sy - 96);
     }
   } else if (s.kind === 'wall') {
     ctx.fillStyle = '#8a6a3c';
@@ -279,14 +296,33 @@ function drawStructure(ctx, s, ox, oy, time) {
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SHELTER', sx, sy - 38);
+    drawWorldLabel(ctx, 'SHELTER', sx, sy - 38);
   }
 }
 
-function drawWolf(ctx, w, ox, oy, time) {
+function drawWolf(ctx, game, w, ox, oy, time) {
   const sx = w.x - ox;
   const sy = w.y - oy;
   const bob = Math.sin(time * 8 + w.phase) * 2;
+  // Threat marker: a red ring and '!' over a wolf near the player, so the
+  // danger reads at a glance — grey fur on green grass does not.
+  const p = game.player;
+  const nearPlayer = Math.hypot(w.x - p.x, w.y - p.y) < 500;
+  if (nearPlayer) {
+    ctx.fillStyle = 'rgba(255,46,46,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 12, 30, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,46,46,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 12, 30, 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ff2e2e';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('!', sx, sy - 30 + bob);
+  }
   ctx.fillStyle = w.flash > 0 ? '#ffffff' : '#6e6a66';
   ctx.beginPath();
   ctx.ellipse(sx, sy + bob, 22, 12, 0, 0, Math.PI * 2);
@@ -367,7 +403,7 @@ function drawPlayer(ctx, game, ox, oy, time) {
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('S A S T R A', sx, sy - 40 + bob);
+  drawWorldLabel(ctx, 'S A S T R A', sx, sy - 40 + bob);
 }
 
 function drawLighting(ctx, game, time) {
@@ -393,16 +429,16 @@ function drawLighting(ctx, game, time) {
   const nightDepth = Math.min(1, (game.dayTime - DAYLIGHT) / 12);
   lctx.clearRect(0, 0, VIEW_W, VIEW_H);
   lctx.globalCompositeOperation = 'source-over';
-  lctx.fillStyle = `rgba(8,12,34,${0.55 * nightDepth})`;
+  lctx.fillStyle = `rgba(8,12,34,${0.45 * nightDepth})`;
   lctx.fillRect(0, 0, VIEW_W, VIEW_H);
   lctx.globalCompositeOperation = 'destination-out';
   const p = game.player;
   const ps = worldToScreen(game, p.x, p.y);
-  const lights = [{ x: ps.x, y: ps.y, r: p.hasTorch ? 220 : 150 }];
+  const lights = [{ x: ps.x, y: ps.y, r: p.hasTorch ? 250 : 170 }];
   for (const s of game.world.structures) {
     if (s.kind === 'campfire' || s.kind === 'signal') {
       const sp = worldToScreen(game, s.x, s.y);
-      lights.push({ x: sp.x, y: sp.y, r: s.kind === 'signal' ? 260 : 190 });
+      lights.push({ x: sp.x, y: sp.y, r: s.kind === 'signal' ? 280 : 210 });
     }
   }
   for (const l of lights) {
@@ -592,7 +628,9 @@ function drawHUD(ctx, game, input) {
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillStyle = '#e8e4d8';
   objLines.forEach((line, i) => ctx.fillText(line, VIEW_W - 256, 48 + i * 18));
-  // Inventory, bottom-left.
+  // Inventory, bottom-left. Short labels: the full names ('Raw Meat',
+  // 'Cooked Meat') are wider than their 52 px slots and ran together.
+  const SHORT_NAMES = { wood: 'Wood', stone: 'Stone', fiber: 'Fiber', berry: 'Berry', meat: 'Meat', cooked: 'Cooked', mushroom: 'Shroom' };
   const inv = p.inv;
   const kinds = ['wood', 'stone', 'fiber', 'berry', 'meat', 'cooked', 'mushroom'];
   const slot = 52;
@@ -611,7 +649,7 @@ function drawHUD(ctx, game, input) {
     ctx.fillText(String(inv[kind] || 0), x + 22, y + 38);
     ctx.font = '9px system-ui, sans-serif';
     ctx.fillStyle = '#c8c4b8';
-    ctx.fillText(RESOURCE_NAMES[kind], x + 22, y + 54);
+    ctx.fillText(SHORT_NAMES[kind], x + 22, y + 54);
   });
   // Crafting panel, bottom-right.
   CRAFT_BUTTONS.length = 0;
@@ -625,7 +663,7 @@ function drawHUD(ctx, game, input) {
   ctx.fillStyle = '#ffd76a';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('CRAFT & BUILD  (click or press key)', bx, by - 10);
+  ctx.fillText('CRAFT & BUILD', bx, by - 10);
   RECIPE_ORDER.forEach((key) => {
     const recipe = RECIPES[key];
     const afford = canAfford(inv, key);
@@ -649,17 +687,17 @@ function drawHUD(ctx, game, input) {
   });
   // Messages above the crafting panel.
   ctx.textAlign = 'left';
-  let my = VIEW_H - 16 - RECIPE_ORDER.length * (bh + 4) - 34 - game.messages.length * 18;
+  let my = VIEW_H - 16 - RECIPE_ORDER.length * (bh + 4) - 34 - game.messages.length * 21;
   game.messages.forEach((m) => {
     ctx.font = '12px system-ui, sans-serif';
     const w = ctx.measureText(m.text).width + 12;
     const mx = VIEW_W - 16 - w;
     ctx.fillStyle = 'rgba(10,14,10,0.65)';
-    roundRect(ctx, mx, my - 12, w, 17, 4);
+    roundRect(ctx, mx, my - 12, w, 18, 4);
     ctx.fill();
     ctx.fillStyle = m.color;
     ctx.fillText(m.text, mx + 6, my);
-    my += 18;
+    my += 21;
   });
   // Placement ghost hint, under the day dial.
   if (game.placing) {
@@ -805,7 +843,7 @@ export function render(ctx, game, input, time) {
   for (const pk of game.world.pickups) {
     drawables.push({ y: pk.y, fn: () => { const sp = worldToScreen(game, pk.x, pk.y); resourceIcon(ctx, pk.kind, sp.x, sp.y); } });
   }
-  for (const w of game.world.wolves) drawables.push({ y: w.y, fn: () => drawWolf(ctx, w, ox, oy, time) });
+  for (const w of game.world.wolves) drawables.push({ y: w.y, fn: () => drawWolf(ctx, game, w, ox, oy, time) });
   drawables.push({ y: game.player.y, fn: () => drawPlayer(ctx, game, ox, oy, time) });
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.fn();

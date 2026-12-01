@@ -3,7 +3,7 @@
 // gathers and builds with the game's own functions), then frames the
 // result. The same seed always gives the same frame, so the screenshots
 // are real renders of the game's own code, never composites.
-import { DAYLIGHT, PLAYER } from './config.js';
+import { DAYLIGHT, PLAYER, WORLD_W, WORLD_H } from './config.js';
 import { createGame, update, startGame, pushMessage, SCREEN_WIN } from './game.js';
 import { nearestNode, spawnWolf } from './world.js';
 import { craft, placeStructure } from './crafting.js';
@@ -85,7 +85,9 @@ function stockPack(game, inv, tools) {
 function buildCamp(game, withSignal) {
   const p = game.player;
   placeStructure(game, 'campfire', p.x + 80, p.y + 50);
-  placeStructure(game, 'shelter', p.x - 120, p.y + 70);
+  // Shelter up-left of the player: the old spot (down-left) put its label
+  // on top of the minimap, which sits bottom-centre.
+  placeStructure(game, 'shelter', p.x - 160, p.y - 40);
   placeStructure(game, 'wall', p.x - 40, p.y - 90);
   placeStructure(game, 'wall', p.x + 60, p.y - 90);
   if (withSignal) placeStructure(game, 'signal', p.x + 170, p.y - 60);
@@ -165,15 +167,34 @@ export function stageShot(name, game) {
     pushMessage(game, 'Day 3 — the camp holds. Gather stone for the Signal Fire.', '#ffd76a');
     return game.screen;
   }
-  // Cover: a real opening, played by the autopilot, with a wolf staged
-  // at the treeline so the threat reads in the first frame.
+  // Cover: a real opening, played by the autopilot, then composed around
+  // the campfire. The autopilot can end up against the island's top edge,
+  // where the camera (clamped to the island) cannot centre on the player
+  // and a staged wolf is sliced off the top of the frame — the old cover
+  // showed no threat at all. Now the player stands by the fire with a
+  // wolf closing in on each side, all inside the frame.
   startGame(game);
   playOpening(game, 45);
   game.dayTime = 18;
   const p = game.player;
-  const wolf = spawnWolf(game.world, game.world.dens[0]);
-  wolf.x = p.x + 230;
-  wolf.y = p.y - 130;
+  const fire = game.world.structures.find((s) => s.kind === 'campfire');
+  if (fire) {
+    p.x = fire.x - 150;
+    p.y = fire.y - 110;
+    p.facing = Math.atan2(-40, 230);
+    game.camera.x = Math.max(640, Math.min(WORLD_W - 640, p.x));
+    game.camera.y = Math.max(360, Math.min(WORLD_H - 360, p.y));
+    const wolfNear = spawnWolf(game.world, game.world.dens[0]);
+    wolfNear.x = p.x + 230;
+    wolfNear.y = p.y - 40;
+    const wolfFar = spawnWolf(game.world, game.world.dens[1 % game.world.dens.length]);
+    wolfFar.x = p.x - 260;
+    wolfFar.y = p.y + 90;
+  } else {
+    const wolf = spawnWolf(game.world, game.world.dens[0]);
+    wolf.x = p.x + 230;
+    wolf.y = p.y - 130;
+  }
   pushMessage(game, 'Day 1 — gather wood and stone, build a campfire before dark.', '#ffd76a');
   return game.screen;
 }
